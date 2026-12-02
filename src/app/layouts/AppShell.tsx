@@ -59,6 +59,7 @@ import { useTheme } from '@/shared/lib/theme'
 import { fetchCurrentUser } from '@/features/auth/authApi'
 import { ChangePasswordDialog } from '@/features/auth/ChangePasswordDialog'
 import { fetchHealth, fetchRunnerReady } from '@/features/dashboard/dashboardApi'
+import { RunnerAlertBanner } from '@/features/dashboard/components/RunnerAlertBanner'
 import { useTelemetryStream } from '@/features/dashboard/useTelemetryStream'
 
 interface NavModuleItem {
@@ -636,6 +637,8 @@ export function AppShell() {
             </DropdownMenu>
           </div>
         </header>
+
+        <RunnerAlertBanner runner={runnerQuery.data} telemetry={telemetry.latest} />
 
         {/* Contenido principal */}
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">

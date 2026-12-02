@@ -17,6 +17,18 @@ export const API_ENDPOINTS = {
     frescuraTablas: '/api/v1/auditoria/frescura',
   },
 
+  // ── 02. Monitor ETL y Task Scheduler ────────────────────────────────────────
+  etl: {
+    /** GET listar / POST crear programaciones ETL */
+    programacionesBase: '/api/v1/etl/programaciones',
+    /** PATCH editar/pausar / DELETE eliminar programación */
+    programacionItem: (id: number | string) =>
+      `/api/v1/etl/programaciones/${encodeURIComponent(String(id))}`,
+    /** POST disparar programación manualmente ahora */
+    programacionEjecutar: (id: number | string) =>
+      `/api/v1/etl/programaciones/${encodeURIComponent(String(id))}/ejecutar`,
+  },
+
   // ── 03. Cuarentena MDM (Etapa 2: búsqueda server-side y resolución en lote) ─
   cuarentena: {
     /** GET ?pagina&tamano&estado_filtro&tabla_filtro&q&columna */

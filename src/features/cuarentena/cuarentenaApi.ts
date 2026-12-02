@@ -55,6 +55,26 @@ export async function fetchCuarentenaList(
   return normalizePaginated<RegistroCuarentena>(raw, params.pagina, params.tamano)
 }
 
+/**
+ * Reutiliza GET /api/v1/cuarentena con id_registro + incluir_contexto=true
+ * para traer la fila real de Bronce (y la fila original si es duplicado).
+ */
+export async function fetchCuarentenaContexto(
+  idRegistro: string,
+): Promise<RegistroCuarentena | null> {
+  const raw = await apiRequest<unknown>(API_ENDPOINTS.cuarentena.listar, {
+    query: {
+      pagina: 1,
+      tamano: 1,
+      estado_filtro: 'all',
+      id_registro: idRegistro,
+      incluir_contexto: true,
+    },
+  })
+  const page = normalizePaginated<RegistroCuarentena>(raw, 1, 1)
+  return page.datos[0] ?? null
+}
+
 export function resolverCuarentenaRecord(
   tablaOrigen: string,
   idRegistro: string,

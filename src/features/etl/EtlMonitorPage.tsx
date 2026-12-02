@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   AlertTriangle,
+  CalendarClock,
   History,
   Layers,
   ListChecks,
@@ -31,6 +32,7 @@ import { FactsCatalogGrid } from './components/FactsCatalogGrid'
 import { LaunchRunDialog } from './components/LaunchRunDialog'
 import { LiveRunPanel } from './components/LiveRunPanel'
 import { RunHistoryTable } from './components/RunHistoryTable'
+import { SchedulesTab } from './components/SchedulesTab'
 import { TablePreviewSheet } from './components/TablePreviewSheet'
 import {
   etlQueryKeys,
@@ -42,7 +44,7 @@ import {
 } from './useEtlQueries'
 import type { CorridaActiva, CorridaIniciada, FactDisponible, HistorialCorrida } from './types'
 
-type MonitorTab = 'monitor' | 'history' | 'catalog'
+type MonitorTab = 'monitor' | 'history' | 'catalog' | 'schedule'
 
 const EMPTY_ACTIVE_RUNS: CorridaActiva[] = []
 const EMPTY_HISTORY: HistorialCorrida[] = []
@@ -296,7 +298,7 @@ export function EtlMonitorPage() {
       <Tabs
         value={activeTab}
         onValueChange={(value) => {
-          if (value === 'monitor' || value === 'history' || value === 'catalog') {
+          if (value === 'monitor' || value === 'history' || value === 'catalog' || value === 'schedule') {
             setActiveTab(value)
           }
         }}
@@ -339,6 +341,10 @@ export function EtlMonitorPage() {
                   {facts.length}
                 </Badge>
               )}
+            </TabsTrigger>
+            <TabsTrigger value="schedule" className="gap-1.5 px-3">
+              <CalendarClock className="size-3.5" />
+              Programación
             </TabsTrigger>
           </TabsList>
 
@@ -447,6 +453,14 @@ export function EtlMonitorPage() {
             onRefresh={() => void factsQuery.refetch()}
             onReprocessFacts={handleReprocessFacts}
             onPreviewTable={setPreviewTable}
+          />
+        </TabsContent>
+
+        <TabsContent value="schedule">
+          <SchedulesTab
+            facts={facts}
+            canOperate={canOperate}
+            onRunTriggered={handleLaunched}
           />
         </TabsContent>
       </Tabs>

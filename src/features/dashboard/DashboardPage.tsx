@@ -277,6 +277,22 @@ export function DashboardPage() {
         persistible: true,
         ack: ackMap.get('runner-lock-vencido'),
       })
+    } else if (runnerEstado === 'runner_caido') {
+      const segs =
+        runnerQuery.data?.control_plane?.worker?.segundos_desde_heartbeat ??
+        telemetry.latest?.runner_segundos_sin_latido
+      list.push({
+        id: 'runner-caido',
+        titulo: 'Runner ETL caído (sin heartbeat)',
+        descripcion: `El worker del runner ETL no reporta latido activo${
+          segs != null && segs > 0 ? ` (${formatDuration(segs)} sin señal)` : ''
+        }. Las corridas en cola o programadas no se ejecutarán hasta levantarlo.`,
+        severidad: 'critica',
+        moduloRuta: '/etl',
+        moduloLabel: 'Abrir Monitor ETL',
+        persistible: true,
+        ack: ackMap.get('runner-caido'),
+      })
     } else if (runnerEstado === 'control_plane_error' || runnerEstado === 'no_listo') {
       list.push({
         id: 'runner-control-plane-error',

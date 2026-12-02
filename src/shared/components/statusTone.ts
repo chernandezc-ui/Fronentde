@@ -14,7 +14,7 @@ export function mapEstadoToTone(estado: string | null | undefined): OperationalT
   if (['EJECUTANDO', 'EN_PROCESO', 'PROCESANDO', 'OCUPADO', 'RUNNING'].includes(norm)) return 'running'
   if (['PENDIENTE', 'EN_COLA', 'QUEUED', 'DEGRADADO'].includes(norm)) return 'pending'
   if (['PARCIAL', 'ADVERTENCIA', 'INCOMPLETO', 'ESTIMADO'].includes(norm)) return 'warning'
-  if (['ERROR', 'FALLIDO', 'TIMEOUT', 'LOCK_VENCIDO', 'NO_LISTO', 'CONTROL_PLANE_ERROR', 'RECHAZADO'].includes(norm)) return 'error'
+  if (['ERROR', 'FALLIDO', 'TIMEOUT', 'LOCK_VENCIDO', 'RUNNER_CAIDO', 'NO_LISTO', 'CONTROL_PLANE_ERROR', 'RECHAZADO'].includes(norm)) return 'error'
   if (['CANCELADO', 'DESCARTADO'].includes(norm)) return 'cancelled'
   return 'neutral'
 }
