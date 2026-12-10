@@ -4,6 +4,7 @@ import { API_ENDPOINTS, notifyStage2MutationError } from '@/shared/api/endpoints
 import { notifyApiError } from '@/shared/lib/format'
 import {
   ejecutarReinyeccionMdm,
+  fetchCuarentenaContexto,
   fetchCuarentenaList,
   fetchCuarentenaResumen,
   fetchReinyeccionCandidatos,
@@ -40,6 +41,7 @@ export const cuarentenaQueryKeys = {
     ] as const,
   reinyeccionAll: () => ['cuarentena', 'reinyeccion'] as const,
   candidatos: (tabla = '') => ['cuarentena', 'reinyeccion', 'candidatos', tabla.trim()] as const,
+  contexto: (idRegistro: string) => ['cuarentena', 'contexto', idRegistro] as const,
 }
 
 export function useCuarentenaResumen() {
@@ -65,6 +67,15 @@ export function useCuarentenaList(filters: CuarentenaFiltrosUrl) {
       }),
     placeholderData: keepPreviousData,
     staleTime: 10_000,
+  })
+}
+
+export function useCuarentenaContexto(idRegistro: string | null, enabled = true) {
+  return useQuery({
+    queryKey: cuarentenaQueryKeys.contexto(idRegistro ?? ''),
+    queryFn: () => fetchCuarentenaContexto(idRegistro!),
+    enabled: enabled && Boolean(idRegistro),
+    staleTime: 30_000,
   })
 }
 

@@ -46,6 +46,7 @@ import { StatusBadge, type OperationalTone } from '@/shared/components/StatusBad
 import { formatDateTime, formatDuration, formatNumber } from '@/shared/lib/format'
 import { useCancelRunMutation, useRunDetail } from '../useEtlQueries'
 import { useRunEventStream } from '../useRunEventStream'
+import { VisualPipelineFlow } from './VisualPipelineFlow'
 import {
   computeElapsedSeconds,
   isRunActiveEstado,
@@ -415,6 +416,14 @@ function LiveRunPanelContent({
             ) : null}
           </CardContent>
         </Card>
+
+        {/* Visual Step-by-Step Pipeline Flow (synced live with SSE + detail.pasos) */}
+        <VisualPipelineFlow
+          pasos={detail?.pasos ?? []}
+          runIsActive={runIsActive}
+          selectedStepFilter={logSearch || null}
+          onSelectStepFilter={(step) => setLogSearch(step ?? '')}
+        />
 
         {/* Steps + Live SSE Console */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">

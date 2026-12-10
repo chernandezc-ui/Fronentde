@@ -7,6 +7,25 @@ export interface CuarentenaResumen {
   descartados: number
 }
 
+export type TipoErrorCuarentena = 'DUPLICADO' | 'HOMOLOGACION' | 'GEOGRAFIA_MAESTRO' | 'REGLA_DQ'
+
+export interface ParClaveValorCuarentena {
+  campo: string
+  valor: string
+  valor_legible?: string | null
+}
+
+export interface ContextoCuarentena {
+  tipo_error: TipoErrorCuarentena | string
+  columnas_afectadas: string[]
+  pares_clave_valor: ParClaveValorCuarentena[]
+  tabla_bronce_resuelta: string | null
+  columna_pk_bronce: string | null
+  columnas_resaltadas_bronce: string[]
+  fila_bronce: Record<string, unknown> | null
+  fila_original: Record<string, unknown> | null
+}
+
 export interface RegistroCuarentena {
   tabla_origen: string
   id_registro: string
@@ -18,6 +37,7 @@ export interface RegistroCuarentena {
   motivo: string | null
   valor_corregido: string | null
   id_registro_origen: number | null
+  contexto?: ContextoCuarentena | null
 }
 
 export interface RespuestaCuarentenaPaginada {

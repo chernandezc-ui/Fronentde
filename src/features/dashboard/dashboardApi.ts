@@ -35,16 +35,29 @@ export interface EtlResumen {
   comandos_procesando: number
 }
 
+export interface WorkerHeartbeatDetalle {
+  runner_id?: string
+  hostname?: string | null
+  pid?: number | null
+  estado_worker?: 'IDLE' | 'EJECUTANDO' | 'DETENIDO' | string
+  id_corrida_activa?: string | null
+  fecha_inicio_utc?: string | null
+  ultimo_heartbeat_utc?: string | null
+  segundos_desde_heartbeat?: number | null
+  vivo?: boolean
+}
+
 export interface RunnerReadyResponse {
   servicio?: string
   version?: string
   entorno?: string
-  estado: 'libre' | 'ocupado' | 'lock_vencido' | 'control_plane_error' | 'no_listo' | string
+  estado: 'libre' | 'ocupado' | 'lock_vencido' | 'runner_caido' | 'control_plane_error' | 'no_listo' | string
   base_datos?: BaseDatosHealth
   control_plane?: {
     estado: string
     resumen?: EtlResumen
     lock?: LockDetalle
+    worker?: WorkerHeartbeatDetalle | null
     error?: string
   }
   timestamp?: string
@@ -70,6 +83,9 @@ export interface TelemetriaSsePayload {
   comandos_procesando: number
   timestamp: string
   version_sql?: string
+  runner_vivo?: boolean | null
+  runner_estado?: string | null
+  runner_segundos_sin_latido?: number | null
 }
 
 export interface CuarentenaResumen {
@@ -161,8 +177,20 @@ export async function fetchRunnerReady(): Promise<RunnerReadyResponse> {
       typeof err.payload === 'object' &&
       'estado' in err.payload
     ) {
-      const payload = err.payload as Omit<RunnerReadyResponse, 'httpStatus'>
-      return { ...payload, httpStatus: 503 }
+      const raw = asRecord(err.payload)
+      const cp = raw.control_plane && typeof raw.control_plane === 'object'
+        ? (raw.control_plane as RunnerReadyResponse['control_plane'])
+        : undefined
+      return {
+        servicio: asString(raw.servicio) || undefined,
+        version: asString(raw.version) || undefined,
+        entorno: asString(raw.entorno) || undefined,
+        estado: asString(raw.estado, 'no_listo'),
+        base_datos: raw.base_datos ? normalizeBaseDatos(raw.base_datos) : undefined,
+        control_plane: cp,
+        timestamp: asString(raw.timestamp) || undefined,
+        httpStatus: 503,
+      }
     }
     throw err
   }
