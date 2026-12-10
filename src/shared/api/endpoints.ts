@@ -125,6 +125,10 @@ export const API_ENDPOINTS = {
     ejecutar: '/api/v1/proyecciones/ejecutar',
     /** POST (Etapa 2) -> simulación en memoria sin persistencia */
     simular: '/api/v1/proyecciones/simular',
+    /** GET (Etapa 2) ?id_tiempo&fundo&modulo&variedad&condicion -> precisión Proyectado vs Cosecha Real */
+    precision: '/api/v1/proyecciones/precision',
+    /** GET (Etapa 2) ?id_tiempo&fundo&modulo&variedad&condicion -> unidades sin cobertura y errores de ejecución */
+    incidenciasDatos: '/api/v1/proyecciones/incidencias-datos',
   },
 } as const
 

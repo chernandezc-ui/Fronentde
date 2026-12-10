@@ -33,6 +33,11 @@ import {
   parseProyeccionStepParam,
 } from './proyeccionesWorkflow'
 import {
+  applySeguimientoParams,
+  parseProyeccionModoParam,
+  parseSeguimientoSubTabParam,
+} from './seguimientoUtils'
+import {
   proyeccionesQueryKeys,
   useCombinacionesProyeccion,
   useEjecutarProyeccionMutation,
@@ -46,7 +51,9 @@ import type {
   InspeccionSubTab,
   OrigenMatrizProyeccion,
   PeticionEjecutarProyeccion,
+  ProyeccionModo,
   ProyeccionStepId,
+  SeguimientoSubTab,
 } from './types'
 
 const EMPTY_FECHAS: number[] = []
@@ -69,6 +76,14 @@ export function useProyeccionFlow() {
   )
   const inspeccionTab = useMemo<InspeccionSubTab>(
     () => parseInspeccionSubTab(searchParams),
+    [searchParams],
+  )
+  const modo = useMemo<ProyeccionModo>(
+    () => parseProyeccionModoParam(searchParams),
+    [searchParams],
+  )
+  const seguimientoSubvista = useMemo<SeguimientoSubTab>(
+    () => parseSeguimientoSubTabParam(searchParams),
     [searchParams],
   )
 
@@ -208,15 +223,39 @@ export function useProyeccionFlow() {
     [setSearchParams],
   )
 
+  const setModo = useCallback(
+    (nextModo: ProyeccionModo) => {
+      setSearchParams(
+        (prev) => applySeguimientoParams(prev, { modo: nextModo }),
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
+  const setSeguimientoSubvista = useCallback(
+    (subvista: SeguimientoSubTab) => {
+      setSearchParams(
+        (prev) => applySeguimientoParams(prev, { modo: 'seguimiento', subvista }),
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
   const updateFilters = useCallback(
     (patch: Partial<FiltrosProyeccionUrl>) => {
       const next: FiltrosProyeccionUrl = { ...filters, ...patch }
       const serialized = serializeProyeccionesSearchParams(next)
       if (activeStep !== 'corte') serialized.set('paso', activeStep)
       if (inspeccionTab !== 'curva') serialized.set('vista', inspeccionTab)
+      if (modo === 'seguimiento') serialized.set('modo', 'seguimiento')
+      if (modo === 'seguimiento' && seguimientoSubvista !== 'precision') {
+        serialized.set('subvista', seguimientoSubvista)
+      }
       setSearchParams(serialized, { replace: true })
     },
-    [activeStep, filters, inspeccionTab, setSearchParams],
+    [activeStep, filters, inspeccionTab, modo, seguimientoSubvista, setSearchParams],
   )
 
   const handleFechaChange = useCallback(
@@ -401,9 +440,13 @@ export function useProyeccionFlow() {
     margenError,
     activeStep,
     inspeccionTab,
+    modo,
+    seguimientoSubvista,
     stepStates,
     setStep,
     setInspeccionTab,
+    setModo,
+    setSeguimientoSubvista,
     lifecycle,
     isStale: stale,
     activeRun,

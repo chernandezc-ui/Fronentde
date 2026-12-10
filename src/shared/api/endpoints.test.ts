@@ -28,6 +28,10 @@ describe('endpoints & stage 2 error detection', () => {
     )
     expect(API_ENDPOINTS.proyecciones.ejecutar).toBe('/api/v1/proyecciones/ejecutar')
     expect(API_ENDPOINTS.proyecciones.simular).toBe('/api/v1/proyecciones/simular')
+    expect(API_ENDPOINTS.proyecciones.precision).toBe('/api/v1/proyecciones/precision')
+    expect(API_ENDPOINTS.proyecciones.incidenciasDatos).toBe(
+      '/api/v1/proyecciones/incidencias-datos',
+    )
   })
 
   it('detects 404, 405 and 501 ApiError instances as not implemented', () => {

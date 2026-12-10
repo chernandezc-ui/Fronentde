@@ -684,6 +684,16 @@ export function AppShell() {
             <CommandSeparator />
             <CommandGroup heading="Acciones rápidas">
               <CommandItem
+                value="seguimiento errores proyecciones six-week precision wape sesgo datos"
+                onSelect={() => {
+                  setCommandOpen(false)
+                  navigate('/proyecciones?modo=seguimiento')
+                }}
+              >
+                <Activity className="size-4 text-muted-foreground" />
+                <span>Seguimiento de errores Six-Week (precisión y datos)</span>
+              </CommandItem>
+              <CommandItem
                 value="cambiar tema claro oscuro dark light"
                 onSelect={() => {
                   toggleTheme()

@@ -5,6 +5,10 @@ import type {
 
 export type ProyeccionesTab = 'resumen' | 'detalle' | 'supuestos'
 
+export type ProyeccionModo = 'proyectar' | 'seguimiento'
+
+export type SeguimientoSubTab = 'precision' | 'datos'
+
 export type ProyeccionStepId = 'corte' | 'supuestos' | 'inspeccion' | 'publicar'
 
 export type InspeccionSubTab = 'curva' | 'detalle' | 'comparar'
@@ -157,4 +161,133 @@ export interface ComparacionEscenarios {
   totalOptA: number
   totalOptB: number
   semanas: FilaComparacionSemanal[]
+}
+
+// ── Seguimiento de errores: Enfoque A (Precisión Proyectado vs. Real) ────────
+
+export type SeveridadDesvio = 'ok' | 'warning' | 'critical' | 'sin_datos'
+
+export type DireccionSesgo = 'sobreestimacion' | 'subestimacion' | 'equilibrado' | 'sin_datos'
+
+export interface PrecisionSemanalFila {
+  semana: number
+  semana_label: string
+  fecha_semana: string
+  id_tiempo_proy: number
+  kg_proyectados: number
+  kg_pesimista: number
+  kg_optimista: number
+  kg_real: number
+  error_kg: number
+  error_abs_kg: number
+  error_pct: number | null
+  dentro_banda: boolean
+}
+
+export interface PrecisionUnidadFila {
+  id_geografia: number
+  id_variedad: number
+  fundo: string
+  modulo: string
+  turno: string
+  valvula: string
+  variedad: string
+  condicion: string
+  semana: number
+  semana_label: string
+  kg_proyectados: number
+  kg_pesimista: number
+  kg_optimista: number
+  kg_real: number
+  error_kg: number
+  error_abs_kg: number
+  error_pct: number | null
+  dentro_banda: boolean
+  fecha_cutoff: string | null
+  version_modelo: string | null
+}
+
+export interface ResumenPrecisionProyeccion {
+  total_proyectado_kg: number
+  total_real_kg: number
+  delta_kg: number
+  wape_pct: number | null
+  mape_pct: number | null
+  bias_pct: number | null
+  mae_kg: number | null
+  pct_dentro_banda: number | null
+  semanas_evaluadas: number
+  unidades_evaluadas: number
+  unidades_fuera_banda: number
+  estado_calibracion: SeveridadDesvio
+  direccion_sesgo: DireccionSesgo
+}
+
+export interface RespuestaPrecisionProyeccion {
+  id_tiempo: number | null
+  fecha_cutoff: string | null
+  version_modelo: string | null
+  resumen: ResumenPrecisionProyeccion
+  semanas: PrecisionSemanalFila[]
+  unidades: PrecisionUnidadFila[]
+}
+
+export type DimensionDesvio = 'valvula' | 'variedad' | 'fundo' | 'modulo'
+
+export interface ResumenDesvioDimension {
+  clave: string
+  subtitulo: string
+  registros: number
+  kg_proyectados: number
+  kg_real: number
+  delta_kg: number
+  abs_error_kg: number
+  wape_pct: number | null
+  bias_pct: number | null
+  pct_dentro_banda: number | null
+  fuera_banda_count: number
+  severidad: SeveridadDesvio
+}
+
+// ── Seguimiento de errores: Enfoque B (Salud de datos, cobertura y ejecución) ─
+
+export type CategoriaInsumoSixWeek = 'conteo' | 'censo' | 'pesos' | 'cosecha' | 'catalogo'
+
+export type TipoIncidenciaCobertura =
+  | 'sin_censo'
+  | 'sin_conteo'
+  | 'sin_pesos'
+  | 'fallback_historico'
+  | 'sin_condicion'
+
+export interface UnidadSinCobertura {
+  id_geografia: number | null
+  fundo: string
+  modulo: string
+  turno: string
+  valvula: string
+  variedad: string
+  tipo: TipoIncidenciaCobertura
+  detalle: string
+  impacto: 'alto' | 'medio' | 'bajo'
+}
+
+export interface ErrorEjecucionProyeccion {
+  id: string
+  fecha_hora: string
+  id_tiempo: number | null
+  usuario: string | null
+  estado: 'ERROR' | 'PARCIAL' | 'REVERTIDO'
+  insertados: number
+  saltados: number
+  mensaje: string
+  detalle: string | null
+}
+
+export interface RespuestaIncidenciasDatosProyeccion {
+  id_tiempo: number | null
+  unidades_totales: number | null
+  unidades_cubiertas: number | null
+  unidades_sin_cobertura: UnidadSinCobertura[]
+  errores_ejecucion: ErrorEjecucionProyeccion[]
 }
