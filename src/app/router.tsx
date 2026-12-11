@@ -7,6 +7,7 @@ import {
   ConfiguracionPage,
   CuarentenaPage,
   EtlMonitorPage,
+  EvaluacionesPage,
   LazyModule,
   MaestrosPage,
   OperariosPage,
@@ -36,6 +37,14 @@ export const router = createBrowserRouter([
           {
             index: true,
             element: <DashboardPage />,
+          },
+          {
+            path: 'evaluaciones',
+            element: (
+              <LazyModule>
+                <EvaluacionesPage />
+              </LazyModule>
+            ),
           },
           {
             path: 'etl',

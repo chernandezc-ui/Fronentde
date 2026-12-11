@@ -142,6 +142,14 @@ export const API_ENDPOINTS = {
     /** GET (Etapa 2) ?id_tiempo&fundo&modulo&variedad&condicion -> unidades sin cobertura y errores de ejecución */
     incidenciasDatos: '/api/v1/proyecciones/incidencias-datos',
   },
+
+  // ── 09. Dashboard Operativo de Evaluaciones de Campo ────────────────────────
+  evaluaciones: {
+    /** GET ?refrescar=true -> resumen de 6 evaluaciones esenciales + preparación Six-Week */
+    resumen: '/api/v1/evaluaciones/resumen',
+    /** GET ?dias=7|14|21&modulo&refrescar -> calendario Módulo × Día + indicadores agronómicos */
+    detalle: (clave: string) => `/api/v1/evaluaciones/${encodeURIComponent(clave)}/detalle`,
+  },
 } as const
 
 /**

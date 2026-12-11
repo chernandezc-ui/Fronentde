@@ -18,6 +18,7 @@ import {
   Search,
   ShieldAlert,
   SlidersHorizontal,
+  Sprout,
   Sun,
   TrendingUp,
   User,
@@ -81,6 +82,14 @@ const NAV_MODULES: NavModuleItem[] = [
     icon: LayoutDashboard,
     minRole: 'viewer',
     end: true,
+  },
+  {
+    to: '/evaluaciones',
+    label: 'Dashboard Evaluaciones',
+    shortLabel: 'Evaluaciones',
+    description: 'Avance diario de campo, cobertura e insumos Six-Week',
+    icon: Sprout,
+    minRole: 'viewer',
   },
   {
     to: '/etl',

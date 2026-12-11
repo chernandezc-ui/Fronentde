@@ -31,6 +31,12 @@ export const AuditoriaPage = lazy(() =>
   import('@/features/auditoria/AuditoriaPage').then((m) => ({ default: m.AuditoriaPage })),
 )
 
+export const EvaluacionesPage = lazy(() =>
+  import('@/features/evaluaciones/EvaluacionesPage').then((m) => ({
+    default: m.EvaluacionesPage,
+  })),
+)
+
 export function LazyModule({ children }: { children: ReactNode }) {
   return (
     <Suspense
