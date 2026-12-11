@@ -64,6 +64,7 @@ import {
 } from '@/features/dashboard/dashboardApi'
 import { useTelemetryStream, type TelemetrySample } from '@/features/dashboard/useTelemetryStream'
 import { useCalidadStream } from '@/features/dashboard/useCalidadStream'
+import { DashboardAnalyticsSection } from '@/features/dashboard/components/DashboardAnalyticsSection'
 
 interface DerivedAlert {
   id: string
@@ -453,22 +454,13 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Encabezado operativo */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              Centro de Control DWH
-            </h1>
-            {healthQuery.data && (
-              <StatusBadge
-                label={`${(healthQuery.data.entorno || 'prod').toUpperCase()} · v${healthQuery.data.version || '—'}`}
-                tone="neutral"
-                showDot={false}
-              />
-            )}
-          </div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Centro de Control DWH
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Supervisión en vivo de SQL Server, runner ETL, cuarentena MDM y alertas operativas.
+            Salud en vivo de SQL Server, runner ETL, cuarentena MDM y alertas que requieren atención.
           </p>
         </div>
 
@@ -723,6 +715,9 @@ export function DashboardPage() {
         </Card>
       </section>
 
+      {/* Tendencias diarias ETL, rechazos por tabla y composición de cuarentena */}
+      <DashboardAnalyticsSection cuarentena={cuarentenaQuery.data} />
+
       {/* Sección central: Alertas Operativas (izq) + Lock & Telemetría SSE (der) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Panel de Alertas Accionables */}
@@ -824,16 +819,13 @@ export function DashboardPage() {
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2" title={`ID interno: ${alerta.id}`}>
                             {alerta.severidad === 'critica' ? (
                               <AlertOctagon className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                             ) : (
                               <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                             )}
                             <span className="text-sm font-semibold">{alerta.titulo}</span>
-                            <span className="font-mono text-[11px] text-muted-foreground">
-                              #{alerta.id}
-                            </span>
                             {isAcked && <StatusBadge label="ATENDIDA" tone="ok" />}
                           </div>
                           <p className="text-xs leading-relaxed text-muted-foreground">

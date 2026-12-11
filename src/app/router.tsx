@@ -3,6 +3,7 @@ import { RequireAuth, RequireRole } from '@/shared/auth/RoleGuard'
 import { RouteErrorBoundary } from '@/shared/components/RouteErrorBoundary'
 import { AppShell } from '@/app/layouts/AppShell'
 import {
+  AnalyticsPage,
   AuditoriaPage,
   ConfiguracionPage,
   CuarentenaPage,
@@ -43,6 +44,14 @@ export const router = createBrowserRouter([
             element: (
               <LazyModule>
                 <EvaluacionesPage />
+              </LazyModule>
+            ),
+          },
+          {
+            path: 'analytics',
+            element: (
+              <LazyModule>
+                <AnalyticsPage />
               </LazyModule>
             ),
           },

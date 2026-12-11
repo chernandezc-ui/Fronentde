@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -63,39 +64,69 @@ import { fetchHealth, fetchRunnerReady } from '@/features/dashboard/dashboardApi
 import { RunnerAlertBanner } from '@/features/dashboard/components/RunnerAlertBanner'
 import { useTelemetryStream } from '@/features/dashboard/useTelemetryStream'
 
+type NavGroupKey = 'operacion' | 'pipeline' | 'sistema'
+
 interface NavModuleItem {
   to: string
   label: string
   shortLabel: string
   description: string
+  group: NavGroupKey
   icon: LucideIcon
   minRole: RolUsuario
   end?: boolean
 }
 
+const NAV_GROUPS: { key: NavGroupKey; label: string }[] = [
+  { key: 'operacion', label: 'Operación de Campo' },
+  { key: 'pipeline', label: 'Pipeline y Calidad' },
+  { key: 'sistema', label: 'Catálogos y Sistema' },
+]
+
 const NAV_MODULES: NavModuleItem[] = [
+  {
+    to: '/analytics',
+    label: 'Analytics BI',
+    shortLabel: 'Analytics',
+    description: 'Tablero ejecutivo interactivo estilo Power BI con cross-filtering',
+    group: 'operacion',
+    icon: BarChart3,
+    minRole: 'viewer',
+  },
+  {
+    to: '/evaluaciones',
+    label: 'Evaluaciones',
+    shortLabel: 'Evaluaciones',
+    description: 'Avance diario de campo, cobertura e insumos Six-Week',
+    group: 'operacion',
+    icon: Sprout,
+    minRole: 'viewer',
+  },
+  {
+    to: '/proyecciones',
+    label: 'Proyecciones',
+    shortLabel: 'Six-Week',
+    description: 'Proyección fenológica Six-Week y seguimiento de precisión',
+    group: 'operacion',
+    icon: TrendingUp,
+    minRole: 'viewer',
+  },
   {
     to: '/',
     label: 'Centro de Control',
     shortLabel: 'Control',
-    description: 'Salud, telemetría SSE y alertas operativas',
+    description: 'Salud del sistema, telemetría y alertas activas',
+    group: 'pipeline',
     icon: LayoutDashboard,
     minRole: 'viewer',
     end: true,
   },
   {
-    to: '/evaluaciones',
-    label: 'Dashboard Evaluaciones',
-    shortLabel: 'Evaluaciones',
-    description: 'Avance diario de campo, cobertura e insumos Six-Week',
-    icon: Sprout,
-    minRole: 'viewer',
-  },
-  {
     to: '/etl',
     label: 'Monitor ETL',
     shortLabel: 'ETL',
-    description: 'Corridas, pasos en vivo y control-plane',
+    description: 'Corridas, pasos en vivo y programaciones',
+    group: 'pipeline',
     icon: Workflow,
     minRole: 'viewer',
   },
@@ -104,22 +135,16 @@ const NAV_MODULES: NavModuleItem[] = [
     label: 'Cuarentena',
     shortLabel: 'Cuarentena',
     description: 'Registros rechazados y resolución MDM',
+    group: 'pipeline',
     icon: ShieldAlert,
-    minRole: 'viewer',
-  },
-  {
-    to: '/proyecciones',
-    label: 'Proyecciones',
-    shortLabel: 'Six-Week',
-    description: 'Proyección fenológica Six-Week y cobertura',
-    icon: TrendingUp,
     minRole: 'viewer',
   },
   {
     to: '/maestros',
     label: 'Datos Maestros',
     shortLabel: 'Maestros',
-    description: 'Catálogos, fundos y homologaciones',
+    description: 'Catálogos de variedades, geografía y campañas',
+    group: 'sistema',
     icon: Database,
     minRole: 'viewer',
   },
@@ -127,25 +152,28 @@ const NAV_MODULES: NavModuleItem[] = [
     to: '/operarios',
     label: 'Operarios',
     shortLabel: 'Operarios',
-    description: 'Personal y trazabilidad operativa',
+    description: 'Padrón de evaluadores y trazabilidad operativa',
+    group: 'sistema',
     icon: Users,
+    minRole: 'viewer',
+  },
+  {
+    to: '/auditoria',
+    label: 'Auditoría',
+    shortLabel: 'Auditoría',
+    description: 'Bitácora de cargas, accesos e ingesta Excel',
+    group: 'sistema',
+    icon: FileText,
     minRole: 'viewer',
   },
   {
     to: '/configuracion',
     label: 'Configuración',
     shortLabel: 'Config',
-    description: 'Parámetros del sistema y cuentas',
+    description: 'Parámetros, reglas de calidad y usuarios',
+    group: 'sistema',
     icon: SlidersHorizontal,
     minRole: 'analista_mdm',
-  },
-  {
-    to: '/auditoria',
-    label: 'Auditoría',
-    shortLabel: 'Auditoría',
-    description: 'Bitácora de cargas y métricas DWH',
-    icon: FileText,
-    minRole: 'viewer',
   },
 ]
 
@@ -251,9 +279,14 @@ export function AppShell() {
     return (
       NAV_MODULES.find((item) =>
         item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
-      ) ?? NAV_MODULES[0]
+      ) ?? NAV_MODULES[3]
     )
   }, [location.pathname])
+
+  const activeGroupLabel = useMemo(
+    () => NAV_GROUPS.find((g) => g.key === activeModule.group)?.label ?? 'Portal',
+    [activeModule.group],
+  )
 
   // Estado derivado de indicadores vivos en topbar
   const dbConnected = telemetry.latest?.conectado ?? healthQuery.data?.base_datos?.conectado
@@ -316,6 +349,29 @@ export function AppShell() {
     }
   }, [telemetry.lastError, telemetry.status])
 
+  // Estado consolidado para la topbar: 1 solo indicador calmado cuando todo opera normal
+  const systemSummary = useMemo(() => {
+    if (apiStatusInfo.tone === 'error') {
+      return { label: apiStatusInfo.label, tone: 'error' as const }
+    }
+    if (runnerStatusInfo.tone === 'error') {
+      return { label: runnerStatusInfo.label, tone: 'error' as const }
+    }
+    if (sseStatusInfo.tone === 'error' || sseStatusInfo.tone === 'warning') {
+      return { label: sseStatusInfo.label, tone: sseStatusInfo.tone }
+    }
+    if (runnerStatusInfo.tone === 'warning' || runnerStatusInfo.tone === 'running') {
+      return { label: runnerStatusInfo.label, tone: runnerStatusInfo.tone }
+    }
+    if (apiStatusInfo.tone === 'neutral' || runnerStatusInfo.tone === 'neutral') {
+      return { label: 'Verificando…', tone: 'neutral' as const }
+    }
+    return {
+      label: dbLatency != null ? `Sistema OK · ${dbLatency}ms` : 'Sistema OK',
+      tone: 'ok' as const,
+    }
+  }, [apiStatusInfo, dbLatency, runnerStatusInfo, sseStatusInfo])
+
   const userInitials = useMemo(() => {
     const base = usuario?.nombre_display || usuario?.nombre_usuario || 'U'
     return base
@@ -327,56 +383,71 @@ export function AppShell() {
 
   function renderNavItems(isCompact: boolean, onItemSelect?: () => void) {
     return (
-      <nav aria-label="Módulos principales" className="flex flex-1 flex-col gap-1 px-2 py-2">
-        {NAV_MODULES.map((item) => {
-          const Icon = item.icon
-          const permitted = rolCumpleNivel(usuario?.rol, item.minRole)
+      <nav aria-label="Módulos principales" className="flex flex-1 flex-col gap-3 overflow-y-auto px-2 py-3">
+        {NAV_GROUPS.map((group, groupIdx) => {
+          const items = NAV_MODULES.filter((m) => m.group === group.key)
+          return (
+            <div key={group.key} className="space-y-0.5">
+              {!isCompact ? (
+                <p className="px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground/80 uppercase">
+                  {group.label}
+                </p>
+              ) : groupIdx > 0 ? (
+                <Separator className="mx-auto my-1.5 w-6" />
+              ) : null}
 
-          const linkElement = (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={onItemSelect}
-              className={({ isActive }) =>
-                cn(
-                  'group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                  isCompact && 'justify-center px-0',
-                  isActive
-                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs'
-                    : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
-                  !permitted && 'opacity-65',
+              {items.map((item) => {
+                const Icon = item.icon
+                const permitted = rolCumpleNivel(usuario?.rol, item.minRole)
+
+                const linkElement = (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onItemSelect}
+                    className={({ isActive }) =>
+                      cn(
+                        'group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                        isCompact && 'justify-center px-0 py-2',
+                        isActive
+                          ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs'
+                          : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/55 hover:text-sidebar-accent-foreground',
+                        !permitted && 'opacity-60',
+                      )
+                    }
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    {!isCompact && (
+                      <>
+                        <span className="truncate">{item.label}</span>
+                        {!permitted && (
+                          <Lock
+                            className="ml-auto size-3.5 shrink-0 text-muted-foreground"
+                            aria-label={`Requiere rol ${item.minRole}`}
+                          />
+                        )}
+                      </>
+                    )}
+                  </NavLink>
                 )
-              }
-            >
-              <Icon className="size-4 shrink-0" />
-              {!isCompact && (
-                <>
-                  <span className="truncate">{item.label}</span>
-                  {!permitted && (
-                    <Lock
-                      className="ml-auto size-3.5 shrink-0 text-muted-foreground"
-                      aria-label={`Requiere rol ${item.minRole}`}
-                    />
-                  )}
-                </>
-              )}
-            </NavLink>
+
+                if (isCompact) {
+                  return (
+                    <Tooltip key={item.to}>
+                      <TooltipTrigger render={linkElement} />
+                      <TooltipContent side="right" className="flex items-center gap-1.5">
+                        <span>{item.label}</span>
+                        {!permitted && <span className="opacity-70">({item.minRole}+)</span>}
+                      </TooltipContent>
+                    </Tooltip>
+                  )
+                }
+
+                return linkElement
+              })}
+            </div>
           )
-
-          if (isCompact) {
-            return (
-              <Tooltip key={item.to}>
-                <TooltipTrigger render={linkElement} />
-                <TooltipContent side="right" className="flex items-center gap-1.5">
-                  <span>{item.label}</span>
-                  {!permitted && <span className="opacity-70">({item.minRole}+)</span>}
-                </TooltipContent>
-              </Tooltip>
-            )
-          }
-
-          return linkElement
         })}
       </nav>
     )
@@ -446,12 +517,15 @@ export function AppShell() {
               </Tooltip>
             </div>
           ) : (
-            <div className="rounded-lg bg-sidebar-accent/45 px-2.5 py-2 text-[11px] text-muted-foreground">
-              <p className="font-medium text-sidebar-foreground/85">Backend API</p>
-              <p className="mt-0.5 truncate font-mono text-[10px]" title={API_BASE_URL}>
-                {API_BASE_URL.replace(/^https?:\/\//, '')}
-              </p>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleSidebar}
+              className="h-8 w-full justify-between px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <span>Colapsar menú</span>
+              <ChevronLeft className="size-3.5" />
+            </Button>
           )}
         </div>
       </aside>
@@ -490,14 +564,15 @@ export function AppShell() {
             </SheetContent>
           </Sheet>
 
-          {/* Título del módulo activo */}
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-sm font-semibold tracking-tight sm:text-base">
+          {/* Contexto de ubicación: Sección / Módulo */}
+          <div className="flex min-w-0 items-center gap-1.5 text-sm">
+            <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+              {activeGroupLabel}
+            </span>
+            <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 sm:inline" aria-hidden="true" />
+            <h2 className="truncate font-semibold tracking-tight text-foreground">
               {activeModule.label}
             </h2>
-            <span className="hidden font-mono text-[11px] text-muted-foreground xl:inline">
-              {location.pathname}
-            </span>
           </div>
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
@@ -515,59 +590,66 @@ export function AppShell() {
               </kbd>
             </Button>
 
-            {/* Indicadores vivos de salud (API/BD + Runner + SSE) */}
-            <div className="hidden items-center gap-1.5 md:flex">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => navigate('/')}
-                      className="inline-flex cursor-pointer outline-none"
-                    />
-                  }
-                >
-                  <StatusBadge label={apiStatusInfo.label} tone={apiStatusInfo.tone} />
-                </TooltipTrigger>
-                <TooltipContent>{apiStatusInfo.detail}</TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => navigate('/etl')}
-                      className="inline-flex cursor-pointer outline-none"
-                    />
-                  }
-                >
-                  <StatusBadge label={runnerStatusInfo.label} tone={runnerStatusInfo.tone} />
-                </TooltipTrigger>
-                <TooltipContent>{runnerStatusInfo.detail}</TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (telemetry.status === 'error' || telemetry.status === 'closed') {
-                          telemetry.reconnect()
-                        } else {
-                          navigate('/')
-                        }
-                      }}
-                      className="inline-flex cursor-pointer outline-none"
-                    />
-                  }
-                >
-                  <StatusBadge label={sseStatusInfo.label} tone={sseStatusInfo.tone} />
-                </TooltipTrigger>
-                <TooltipContent>{sseStatusInfo.detail}</TooltipContent>
-              </Tooltip>
-            </div>
+            {/* Indicador unificado de salud del sistema (despliega detalle bajo demanda) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className="hidden cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+                    aria-label="Estado del sistema"
+                  />
+                }
+              >
+                <StatusBadge label={systemSummary.label} tone={systemSummary.tone} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="space-y-2 py-2 font-normal">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-foreground">Estado del sistema</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        {API_BASE_URL.replace(/^https?:\/\//, '')}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">API &amp; SQL Server</span>
+                        <StatusBadge label={apiStatusInfo.label} tone={apiStatusInfo.tone} />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">Runner ETL</span>
+                        <StatusBadge label={runnerStatusInfo.label} tone={runnerStatusInfo.tone} />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">Telemetría SSE</span>
+                        <StatusBadge label={sseStatusInfo.label} tone={sseStatusInfo.tone} />
+                      </div>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('/')}>
+                  <LayoutDashboard className="size-4" />
+                  <span>Abrir Centro de Control</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/etl')}>
+                  <Workflow className="size-4" />
+                  <span>Ir a Monitor ETL</span>
+                </DropdownMenuItem>
+                {(telemetry.status === 'error' || telemetry.status === 'closed') && (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      telemetry.reconnect()
+                      toast.info('Reconectando telemetría SSE…')
+                    }}
+                  >
+                    <Radio className="size-4" />
+                    <span>Reconectar telemetría SSE</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <Separator orientation="vertical" className="hidden h-5 md:block" />
 
@@ -650,7 +732,7 @@ export function AppShell() {
         <RunnerAlertBanner runner={runnerQuery.data} telemetry={telemetry.latest} />
 
         {/* Contenido principal */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 p-4 sm:p-6 lg:px-7">
           <Outlet />
         </main>
       </div>
@@ -753,7 +835,7 @@ export function AppShell() {
                   handleLogout()
                 }}
               >
-                <Activity className="size-4" />
+                <LogOut className="size-4" />
                 <span>Cerrar sesión</span>
               </CommandItem>
             </CommandGroup>

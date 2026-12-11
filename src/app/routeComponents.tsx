@@ -37,6 +37,12 @@ export const EvaluacionesPage = lazy(() =>
   })),
 )
 
+export const AnalyticsPage = lazy(() =>
+  import('@/features/analytics/AnalyticsPage').then((m) => ({
+    default: m.AnalyticsPage,
+  })),
+)
+
 export function LazyModule({ children }: { children: ReactNode }) {
   return (
     <Suspense
