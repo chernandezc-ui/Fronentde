@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import {
@@ -47,16 +47,43 @@ export function EChartBox({
   const chartRef = useRef<echarts.ECharts | null>(null)
   const clickRef = useRef(onChartClick)
   const { theme } = useTheme()
+  const [domDark, setDomDark] = useState<boolean>(() =>
+    typeof document !== 'undefined'
+      ? document.documentElement.classList.contains('dark')
+      : false,
+  )
+  const isDark = typeof document !== 'undefined' ? domDark : theme === 'dark'
 
   useEffect(() => {
     clickRef.current = onChartClick
   }, [onChartClick])
 
   useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return
+    }
+
+    const syncThemeFromDom = () => {
+      const nextDark = document.documentElement.classList.contains('dark')
+      setDomDark((prev) => (prev === nextDark ? prev : nextDark))
+    }
+
+    const observer = new MutationObserver(syncThemeFromDom)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    })
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
     const el = containerRef.current
     if (!el) return
 
-    const instance = echarts.init(el, theme === 'dark' ? 'dark' : undefined, {
+    const instance = echarts.init(el, isDark ? 'dark' : undefined, {
       renderer: 'canvas',
     })
     chartRef.current = instance
@@ -66,20 +93,33 @@ export function EChartBox({
     }
     instance.on('click', handleClick)
 
+    let rafId: number | null = null
     const observer = new ResizeObserver(() => {
-      instance.resize()
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+      }
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        if (!instance.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+          instance.resize()
+        }
+      })
     })
     observer.observe(el)
 
     return () => {
       observer.disconnect()
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
       instance.off('click', handleClick)
       instance.dispose()
       if (chartRef.current === instance) {
         chartRef.current = null
       }
     }
-  }, [theme])
+  }, [isDark])
 
   useEffect(() => {
     const instance = chartRef.current
@@ -91,7 +131,7 @@ export function EChartBox({
       },
       { notMerge: true },
     )
-  }, [option, theme])
+  }, [option, isDark])
 
   return (
     <div

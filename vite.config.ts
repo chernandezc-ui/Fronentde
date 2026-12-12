@@ -31,6 +31,11 @@ export default defineConfig({
               priority: 25,
             },
             {
+              name: 'vendor-echarts',
+              test: /node_modules[\\/](echarts|zrender)/,
+              priority: 22,
+            },
+            {
               name: 'vendor-ui',
               test: /node_modules[\\/](@base-ui|cmdk|sonner|lucide-react|class-variance-authority|cn)/,
               priority: 20,

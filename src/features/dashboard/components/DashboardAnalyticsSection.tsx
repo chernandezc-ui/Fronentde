@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, BarChart3, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, BarChart3, ShieldAlert } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { apiRequest } from '@/shared/api/client'
 import { API_ENDPOINTS } from '@/shared/api/endpoints'
 import { asArray, asRecord } from '@/shared/api/normalize'
 import { formatNumber } from '@/shared/lib/format'
-import { fetchBitacora } from '@/features/auditoria/auditoriaApi'
+import type { LogCargaItem } from '@/features/auditoria/types'
+import { useBitacoraWindowQuery } from '@/features/auditoria/useBitacoraWindowQuery'
 import type { CuarentenaResumen } from '@/features/dashboard/dashboardApi'
 import {
   buildDailyEtlSeries,
   buildTopProblemTables,
+  computeSuccessRateDelta,
   summarizeFreshness,
   type DailyEtlPoint,
   type FreshnessTableItem,
@@ -119,9 +121,23 @@ function DailyEtlTrendChart({ points }: { points: DailyEtlPoint[] }) {
             return (
               <g
                 key={p.dateKey}
+                tabIndex={0}
+                role="button"
+                aria-label={`${p.label}: ${p.ok} OK, ${p.errores} errores${
+                  p.successRatePct != null ? `, ${p.successRatePct}% éxito` : ''
+                }`}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className="cursor-pointer"
+                onFocus={() => setHoveredIdx(idx)}
+                onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
+                onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setHoveredIdx((prev) => (prev === idx ? null : idx))
+                  }
+                }}
+                className="cursor-pointer outline-none"
               >
                 <rect
                   x={padLeft + idx * slotW}
@@ -129,7 +145,10 @@ function DailyEtlTrendChart({ points }: { points: DailyEtlPoint[] }) {
                   width={slotW}
                   height={plotH}
                   fill="currentColor"
-                  fillOpacity={isActive ? 0.06 : 0}
+                  fillOpacity={isActive ? 0.08 : 0}
+                  stroke={isActive ? 'currentColor' : 'none'}
+                  strokeOpacity={isActive ? 0.25 : 0}
+                  strokeDasharray={isActive ? '2 2' : undefined}
                 />
                 {p.ok > 0 && (
                   <rect
@@ -216,7 +235,7 @@ function DailyEtlTrendChart({ points }: { points: DailyEtlPoint[] }) {
               {formatNumber(hovered.filasInsertadas)} ins. / {formatNumber(hovered.filasRechazadas)} rech.
             </span>
           ) : (
-            <span>Pasa el cursor sobre un día para ver el detalle</span>
+            <span>Pasa el cursor o enfoca un día para ver el detalle</span>
           )}
         </div>
       </div>
@@ -224,25 +243,12 @@ function DailyEtlTrendChart({ points }: { points: DailyEtlPoint[] }) {
   )
 }
 
-const EMPTY_ITEMS: Awaited<ReturnType<typeof fetchBitacora>>['items'] = []
+const EMPTY_ITEMS: LogCargaItem[] = []
 
 export function DashboardAnalyticsSection({ cuarentena }: DashboardAnalyticsSectionProps) {
   const [windowDays, setWindowDays] = useState<7 | 14>(7)
 
-  const bitacoraQuery = useQuery({
-    queryKey: ['dashboard', 'analytics-bitacora', windowDays],
-    queryFn: () => {
-      const d = new Date()
-      d.setDate(d.getDate() - (windowDays - 1))
-      d.setHours(0, 0, 0, 0)
-      return fetchBitacora({
-        pagina: 1,
-        tamano: 200,
-        desde: d.toISOString(),
-      })
-    },
-    refetchInterval: 60_000,
-  })
+  const bitacoraQuery = useBitacoraWindowQuery(windowDays)
 
   const frescuraQuery = useQuery({
     queryKey: ['dashboard', 'frescura-24h'],
@@ -252,10 +258,12 @@ export function DashboardAnalyticsSection({ cuarentena }: DashboardAnalyticsSect
   })
 
   const items = bitacoraQuery.data?.items ?? EMPTY_ITEMS
+  const isTruncated = (bitacoraQuery.data?.total ?? 0) > items.length
   const dailySeries = useMemo(
     () => buildDailyEtlSeries(items, windowDays),
     [items, windowDays],
   )
+  const successDelta = useMemo(() => computeSuccessRateDelta(dailySeries), [dailySeries])
   const topTables = useMemo(() => buildTopProblemTables(items, 5), [items])
   const freshness = useMemo(
     () => summarizeFreshness(frescuraQuery.data ?? []),
@@ -293,11 +301,16 @@ export function DashboardAnalyticsSection({ cuarentena }: DashboardAnalyticsSect
                 Cargas exitosas vs. errores y tasa de éxito diaria ({windowDays} días)
               </CardDescription>
             </div>
-            <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
+            <div
+              role="group"
+              aria-label="Ventana de días para tendencia ETL"
+              className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs"
+            >
               {([7, 14] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
+                  aria-pressed={windowDays === d}
                   onClick={() => setWindowDays(d)}
                   className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                     windowDays === d
@@ -312,23 +325,69 @@ export function DashboardAnalyticsSection({ cuarentena }: DashboardAnalyticsSect
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {bitacoraQuery.isError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                No se pudo cargar la bitácora ETL de los últimos {windowDays} días.
+              </span>
+              <button
+                type="button"
+                onClick={() => void bitacoraQuery.refetch()}
+                className="font-medium underline underline-offset-2 hover:opacity-80"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {isTruncated && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Muestra truncada: analizando las últimas {formatNumber(items.length)} de{' '}
+                {formatNumber(bitacoraQuery.data?.total)} cargas de la ventana.
+              </span>
+            </div>
+          )}
+
           {/* Mini KPIs ejecutivos de la ventana */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-lg border bg-muted/20 px-3 py-2">
               <p className="text-[11px] text-muted-foreground">Tasa de éxito</p>
-              <p
-                className={`metric-value mt-0.5 font-mono text-lg font-semibold ${
-                  totals.successPct == null
-                    ? 'text-muted-foreground'
-                    : totals.successPct >= 95
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : totals.successPct >= 80
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-rose-600 dark:text-rose-400'
-                }`}
-              >
-                {totals.successPct != null ? `${totals.successPct.toFixed(1)}%` : '—'}
-              </p>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                <p
+                  className={`metric-value font-mono text-lg font-semibold ${
+                    totals.successPct == null
+                      ? 'text-muted-foreground'
+                      : totals.successPct >= 95
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : totals.successPct >= 80
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {totals.successPct != null ? `${totals.successPct.toFixed(1)}%` : '—'}
+                </p>
+                {successDelta != null && (
+                  <span
+                    className={`font-mono text-[11px] font-medium ${
+                      successDelta > 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : successDelta < 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-muted-foreground'
+                    }`}
+                    title="Variación en puntos porcentuales (mitad reciente vs. mitad previa)"
+                  >
+                    Δ {successDelta > 0 ? '+' : ''}
+                    {successDelta.toFixed(1)} pp
+                  </span>
+                )}
+              </div>
             </div>
             <div className="rounded-lg border bg-muted/20 px-3 py-2">
               <p className="text-[11px] text-muted-foreground">Filas insertadas</p>
@@ -402,9 +461,23 @@ export function DashboardAnalyticsSection({ cuarentena }: DashboardAnalyticsSect
                 return (
                   <div key={row.tabla} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-mono text-foreground" title={row.tabla}>
-                        {row.corto}
-                      </span>
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Link
+                          to={`/cuarentena?tabla_filtro=${encodeURIComponent(row.tabla)}`}
+                          className="inline-flex min-w-0 items-center gap-0.5 truncate font-mono text-foreground hover:text-sky-600 hover:underline dark:hover:text-sky-400"
+                          title={`Ver cuarentena de ${row.tabla}`}
+                        >
+                          <span className="truncate">{row.corto}</span>
+                          <ArrowUpRight className="size-3 shrink-0 opacity-60" aria-hidden="true" />
+                        </Link>
+                        <Link
+                          to={`/analytics?tabla=${encodeURIComponent(row.tabla)}`}
+                          className="shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                          title={`Analizar ${row.tabla} en Analytics BI`}
+                        >
+                          BI
+                        </Link>
+                      </div>
                       <span className="metric-value shrink-0 font-mono text-[11px] text-muted-foreground">
                         {formatNumber(row.rechazadas)} filas
                         {row.cargasError > 0 ? ` · ${row.cargasError} err` : ''}

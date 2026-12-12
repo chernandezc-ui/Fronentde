@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Filter, RefreshCw } from 'lucide-react'
+import { AlertCircle, Filter, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiErrorBanner } from '@/shared/components/ApiErrorBanner'
 import { notifyApiError } from '@/shared/lib/format'
+import { extractUniqueVarieties } from '@/features/analytics/analyticsUtils'
 import {
   fetchEvaluacionDetalle,
   fetchEvaluacionesResumen,
@@ -43,10 +45,31 @@ function EvaluacionesSkeleton() {
 
 export function EvaluacionesPage() {
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [activeView, setActiveView] = useState<VistaEvaluaciones>('pesos')
-  const [moduloFilter, setModuloFilter] = useState<number | null>(null)
+  const [variedadFilter, setVariedadFilter] = useState<string | null>(null)
+  const [soloPendientes, setSoloPendientes] = useState(false)
   const [daysWindow, setDaysWindow] = useState<number>(14)
   const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const moduloParam = searchParams.get('modulo')
+  const parsedModulo = moduloParam ? Number.parseInt(moduloParam, 10) : NaN
+  const moduloFilter = Number.isFinite(parsedModulo) && parsedModulo > 0 ? parsedModulo : null
+
+  function setModuloFilter(next: number | null) {
+    setSearchParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev)
+        if (next == null) {
+          nextParams.delete('modulo')
+        } else {
+          nextParams.set('modulo', String(next))
+        }
+        return nextParams
+      },
+      { replace: true },
+    )
+  }
 
   const resumenQuery = useEvaluacionesResumen()
   const isPrepView = activeView === 'proyeccion'
@@ -88,6 +111,60 @@ export function EvaluacionesPage() {
   const resumen = resumenQuery.data
   const detalle = detalleQuery.data
   const totalModulos = resumen?.total_modulos_censo ?? 14
+  const preparacionAll = useMemo(() => resumen?.preparacion ?? [], [resumen?.preparacion])
+
+  const variedades = useMemo(
+    () => extractUniqueVarieties(preparacionAll),
+    [preparacionAll],
+  )
+
+  const modulosParaSelect = useMemo(() => {
+    if (!variedadFilter) return preparacionAll
+    return preparacionAll.filter(
+      (m) => m.variedades.includes(variedadFilter) || m.modulo === moduloFilter,
+    )
+  }, [preparacionAll, variedadFilter, moduloFilter])
+
+  const pendientesCount = useMemo(
+    () =>
+      preparacionAll.filter((m) => {
+        if (variedadFilter && !m.variedades.includes(variedadFilter)) return false
+        return !(m.plantas_censo > 0 && m.tiene_conteo && m.tiene_pesos && m.tiene_peladas)
+      }).length,
+    [preparacionAll, variedadFilter],
+  )
+
+  const filteredPreparacion = useMemo(() => {
+    return preparacionAll.filter((m) => {
+      if (variedadFilter && !m.variedades.includes(variedadFilter)) return false
+      if (
+        soloPendientes &&
+        m.plantas_censo > 0 &&
+        m.tiene_conteo &&
+        m.tiene_pesos &&
+        m.tiene_peladas
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [preparacionAll, variedadFilter, soloPendientes])
+
+  const hasFilters = moduloFilter != null || variedadFilter != null || soloPendientes
+
+  function handleToggleSoloPendientes() {
+    const next = !soloPendientes
+    setSoloPendientes(next)
+    if (next && !isPrepView) {
+      setActiveView('proyeccion')
+    }
+  }
+
+  function handleClearFilters() {
+    setModuloFilter(null)
+    setVariedadFilter(null)
+    setSoloPendientes(false)
+  }
 
   return (
     <div className="space-y-5">
@@ -123,7 +200,7 @@ export function EvaluacionesPage() {
               <option value="ALL" className="bg-popover text-popover-foreground">
                 Todos ({totalModulos} módulos)
               </option>
-              {(resumen?.preparacion ?? []).map((m) => (
+              {modulosParaSelect.map((m) => (
                 <option
                   key={m.modulo}
                   value={String(m.modulo)}
@@ -135,6 +212,64 @@ export function EvaluacionesPage() {
               ))}
             </select>
           </div>
+
+          <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5">
+            <label htmlFor="eval-variedad-select" className="text-xs text-muted-foreground">
+              Variedad
+            </label>
+            <select
+              id="eval-variedad-select"
+              aria-label="Filtrar por variedad"
+              value={variedadFilter ?? 'ALL'}
+              onChange={(e) =>
+                setVariedadFilter(e.target.value === 'ALL' ? null : e.target.value)
+              }
+              className="cursor-pointer bg-transparent text-xs font-medium text-foreground focus:outline-none"
+            >
+              <option value="ALL" className="bg-popover text-popover-foreground">
+                Todas ({variedades.length})
+              </option>
+              {variedades.map((v) => (
+                <option
+                  key={v}
+                  value={v}
+                  className="bg-popover text-popover-foreground"
+                >
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={soloPendientes}
+            onClick={handleToggleSoloPendientes}
+            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+              soloPendientes
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'bg-card text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <AlertCircle className="size-3.5" aria-hidden="true" />
+            <span>Solo pendientes</span>
+            <span className="metric-value rounded bg-muted/60 px-1 py-0.2 font-mono text-[11px]">
+              {pendientesCount}
+            </span>
+          </button>
+
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleClearFilters}
+              className="h-8 gap-1 text-xs"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+              Limpiar
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -181,7 +316,7 @@ export function EvaluacionesPage() {
           <div className="min-w-0 space-y-5">
             {isPrepView ? (
               <PreparacionSixWeekView
-                preparacion={resumen.preparacion}
+                preparacion={filteredPreparacion}
                 moduloFilter={moduloFilter}
               />
             ) : detalleQuery.isError ? (

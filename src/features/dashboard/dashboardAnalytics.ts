@@ -47,9 +47,24 @@ function formatShortDay(dateKey: string): string {
   return `${parts[2]}/${parts[1]}`
 }
 
+const HAS_TIMEZONE_RE = /(?:[zZ]|[+-]\d{2}:?\d{2})$/
+
+function isFailureStatus(estado: string | null | undefined): boolean {
+  const upper = (estado || '').toUpperCase()
+  return upper === 'ERROR' || upper === 'TIMEOUT' || upper === 'CB_CRITICO'
+}
+
 function extractDateKey(raw: string | null | undefined): string | null {
   if (!raw) return null
-  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/)
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (HAS_TIMEZONE_RE.test(trimmed)) {
+    const parsed = new Date(trimmed)
+    if (!Number.isNaN(parsed.getTime())) {
+      return toLocalDateKey(parsed)
+    }
+  }
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/)
   return match ? match[1] : null
 }
 
@@ -90,7 +105,7 @@ export function buildDailyEtlSeries(
     const estado = (item.estado || '').toUpperCase()
     if (estado === 'OK') {
       bucket.ok += 1
-    } else if (estado === 'ERROR' || estado === 'TIMEOUT') {
+    } else if (isFailureStatus(estado)) {
       bucket.errores += 1
     } else {
       bucket.otros += 1
@@ -111,6 +126,37 @@ export function buildDailyEtlSeries(
 }
 
 /**
+ * Compara la tasa de éxito de la segunda mitad de la ventana vs la primera mitad.
+ * Devuelve la diferencia en puntos porcentuales (pp) redondeada a 1 decimal, o
+ * `null` si alguna mitad no tiene cargas evaluables.
+ */
+export function computeSuccessRateDelta(series: DailyEtlPoint[]): number | null {
+  if (series.length < 2) return null
+  const mid = Math.floor(series.length / 2)
+  const firstHalf = series.slice(0, mid)
+  const secondHalf = series.slice(mid)
+
+  const rateFor = (points: DailyEtlPoint[]): number | null => {
+    let ok = 0
+    let errores = 0
+    for (const point of points) {
+      ok += point.ok
+      errores += point.errores
+    }
+    const evaluables = ok + errores
+    if (evaluables === 0) return null
+    return (ok / evaluables) * 100
+  }
+
+  const firstRate = rateFor(firstHalf)
+  const secondRate = rateFor(secondHalf)
+  if (firstRate === null || secondRate === null) return null
+
+  const delta = Math.round((secondRate - firstRate) * 10) / 10
+  return delta === 0 ? 0 : delta
+}
+
+/**
  * Top tablas con mayor volumen de filas rechazadas/cuarentena o cargas fallidas.
  */
 export function buildTopProblemTables(
@@ -123,8 +169,7 @@ export function buildTopProblemTables(
     const tabla = (item.tabla_destino || '').trim()
     if (!tabla) continue
     const rej = Math.max(0, Number(item.filas_rechazadas) || 0)
-    const estado = (item.estado || '').toUpperCase()
-    const isErr = estado === 'ERROR' || estado === 'TIMEOUT'
+    const isErr = isFailureStatus(item.estado)
     if (rej === 0 && !isErr) continue
 
     const existing = map.get(tabla) ?? {
@@ -150,7 +195,7 @@ export function summarizeFreshness(tablas: FreshnessTableItem[]): FreshnessSumma
   for (const t of tablas) {
     const st = (t.estado || '').toUpperCase()
     if (st === 'OK') ok += 1
-    else if (st === 'ERROR' || st === 'TIMEOUT') error += 1
+    else if (isFailureStatus(st)) error += 1
     else degradadas += 1
   }
   return { total: tablas.length, ok, degradadas, error }

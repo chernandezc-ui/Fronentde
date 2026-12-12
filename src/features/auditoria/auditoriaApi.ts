@@ -9,6 +9,7 @@ import {
   normalizePaginated,
 } from '@/shared/api/normalize'
 import { useAuthStore } from '@/shared/auth/authStore'
+import { triggerBrowserBlobDownload } from '@/shared/lib/download'
 import {
   buildAccesosPath,
   buildBitacoraPath,
@@ -100,23 +101,6 @@ function extractApiErrorDetail(payload: unknown, fallback: string): string {
     if (typeof first?.msg === 'string') return first.msg
   }
   return fallback
-}
-
-function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
-    return
-  }
-  const objectUrl = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = objectUrl
-  link.download = filename
-  link.style.display = 'none'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  window.setTimeout(() => {
-    URL.revokeObjectURL(objectUrl)
-  }, 1_000)
 }
 
 /**
